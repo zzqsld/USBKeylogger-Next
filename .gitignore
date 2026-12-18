@@ -5,3 +5,11 @@ build-arduino/
 USBKeylogger.ino/verify_probe.py
 .pio/
 .vscode/
+.release/
+.tmp_epro/
+USBKeylogger_repare/
+USBKeylogger-Next.zip
+USBKeylogger_排查与修复包..zip
+0001-修复补丁.patch
+test_simple.bat
+屏幕截图 2026-10-26 170214.png

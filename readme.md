@@ -1,236 +1,461 @@
-# USBKeylogger
+# USBKeylogger-Next
+
+A modified USB hardware keylogger based on **two CH9350L chips and an ESP-07S (ESP8266)**. It sits between a computer and a wired keyboard, preserves HID forwarding, records keystrokes, and adds a Wi-Fi console, log management, encrypted push, keyboard LED monitoring, and authenticated web OTA.
+
+[**English**](readme.md) | [**中文**](readme_cn.md) | [Releases](https://github.com/zzqsld/USBKeylogger-Next/releases) | [Manufacturing files](#manufacturing-files) | [Build and flash](#build-and-flash)
+
+> **Responsible use**: test and deploy this device only on hardware you own or are explicitly authorized to administer. Do not use it for unauthorized input collection, covert surveillance, or privacy invasion. Check applicable laws and organizational policies before deployment.
+
+![Assembled USBKeylogger-Next](Hardware/USBKeylogger-Next/images/assembled.jpg)
+
+## Contents
+
+- [What this version adds](#what-this-version-adds)
+- [Feature overview](#feature-overview)
+- [Hardware and data path](#hardware-and-data-path)
+- [Quick start](#quick-start)
+- [Web console](#web-console)
+- [Wi-Fi configuration](#wi-fi-configuration)
+- [Logging and encrypted push](#logging-and-encrypted-push)
+- [Keyboard LED features](#keyboard-led-features)
+- [Web security and configuration backup](#web-security-and-configuration-backup)
+- [Web OTA](#web-ota)
+- [Password recovery and factory reset](#password-recovery-and-factory-reset)
+- [Build and flash](#build-and-flash)
+- [Manufacturing files](#manufacturing-files)
+- [Repository layout](#repository-layout)
+- [Verification and limitations](#verification-and-limitations)
+- [Open-source notices](#open-source-notices)
+
+## What this version adds
+
+- Monitors both uplink keystroke frames and downlink LED frames between the CH9350L pair.
+- Chinese-first console, diagnostics, raw HID inspection, and log filtering/export.
+- Plain text, detailed event, and raw HID logging modes; US, UK, German, and French layouts.
+- Three prioritized STA networks, asynchronous scan/test, AP channel selection, and optional static IP.
+- Incremental push after 5 seconds idle, resume offsets, exponential retry, LED push retry, and optional HMAC.
+- Password-only random sessions, login throttling, logout, and POST + CSRF protection.
+- Web OTA, configuration backup/restore, first-boot wizard, and five-cycle power recovery.
+- LED receive management, success statistics, and a lock-only mode that does not store data frames.
+- EasyEDA Pro source, Gerber, BOM, pick-and-place data, and PCB images for the modified board.
+
+The firmware compatibility version remains `1.3.1`; the independent build ID is `2026.12.18-security`. Keeping the original version avoids the legacy cross-version data wipe.
+
+## Feature overview
+
+### Keystroke logging
+
+- Parses standard 8-byte HID keyboard reports, modifiers, letter case, keypad keys, and common shortcuts.
+- Reads the real Num Lock, Caps Lock, and Scroll Lock states and corrects letter case using downlink heartbeats.
+- Records keypad navigation keys correctly when Num Lock is off.
+- Three logging modes:
+  - **Plain text**: original compact format.
+  - **Detailed events**: timestamps, boot session IDs, lock keys, shortcuts, and idle gaps.
+  - **Raw HID**: complete 8-byte reports with timestamps and session IDs.
+- US, UK, German, and French layouts; changes affect new log entries only.
+- Random session ID per boot plus daily/lifetime key and activity statistics.
+
+### Logs and diagnostics
+
+- Paged log viewer with keyword, date, boot-session filters, and automatic refresh.
+- Download active or rotated logs as TXT/CSV.
+- Clear keyboard, LED, or all logs with confirmation.
+- Diagnostics include:
+  - Recent keys, modifiers, HID reports, and the last 12 raw CH9350 frames.
+  - Last uplink/downlink activity, invalid HID, checksum, and LED decoder errors.
+  - Free memory, flash, reset reason, uptime, push offsets, and health alerts.
+- Diagnostic frames use a RAM ring buffer and never touch flash.
+
+### Wi-Fi and remote push
+
+- Simultaneous AP + STA operation.
+- Three preferred networks with automatic failover and periodic return to the primary network.
+- Asynchronous Wi-Fi scan, SSID selection, and temporary pre-save connection tests.
+- AES-128-CBC encrypted push through ntfy.sh or a custom HTTP endpoint.
+- Incremental push after 5 seconds idle; independent full-log boot and scheduled push.
+- Failed deliveries remain queued and retry with 5-second to 5-minute exponential backoff.
+- Optional HMAC-SHA256 integrity headers, disabled by default for compatibility.
+- Low-storage, serial-error burst, and extended Wi-Fi outage alerts.
+
+### Web and OTA security
+
+- First-boot wizard requires a new hotspot password; the second web password is optional.
+- Password-only login using a random 24-hour session cookie; no username.
+- Five consecutive failures from one IP block login for five minutes.
+- Settings, clearing, reboot, and factory reset require POST + CSRF validation.
+- Firmware upload is available only through the authenticated web console. The independent ArduinoOTA listener and separate OTA password have been removed.
+- Configuration export can include or exclude hotspot, web, ntfy, bearer, and AES secrets.
+
+## Hardware and data path
+
+The current manufacturing board is a modified compact V1 design:
+
+| Component | Quantity | Purpose |
+|---|---:|---|
+| CH9350L | 2 | Computer-side USB Device and keyboard-side USB Host HID/UART conversion |
+| ESP-07S | 1 | Frame parsing, storage, Wi-Fi, web console, push, and OTA |
+| AMS1117-3.3 | 1 | 3.3 V logic supply |
+| 100 nF capacitors | 4 | Decoupling |
+| 1 µF capacitors | 2 | Supply filtering |
+| USB-A male/female | 1 each | Computer and keyboard connections |
 
-Hardware-Based Keylogger
+```text
+Computer USB
+     │
+     ▼
+Computer-side CH9350L (USB Device)
+     │  Paired UART frames
+     ├───────────────┬────────────────┐
+     │               │                │
+     │ pin 28        │ pin 27         │
+     │ uplink keys   │ downlink LEDs  │
+     ▼               ▼                ▼
+ESP GPIO3        ESP GPIO4      Keyboard-side CH9350L (USB Host)
+hardware RX      software RX                  │
+                                              ▼
+                                         Wired keyboard
+```
 
-------
+- **Uplink**: keystroke frames travel from computer-side CH9350L pin 28 to ESP GPIO3.
+- **Downlink**: LED `0x12` frames travel from computer-side CH9350L pin 27 to ESP GPIO4.
+- ESP TX is not connected to the CH9350 control path. This hardware **cannot inject keystrokes or actively control keyboard LEDs**.
+- `UART_9350` remains available for passive USB-TTL probing. Use a common ground and avoid driving the tapped signal.
 
-[**English**](https://github.com/Push3AX/USBKeylogger/blob/main/readme.md) | [中文](https://github.com/Push3AX/USBKeylogger/blob/main/readme_cn.md)
+> Original V1/V2 files remain in `Hardware/V1/` and `Hardware/V2/`. New features target the modified board in `Hardware/USBKeylogger-Next/`.
 
-Hardware-Based Keylogger.
+## Quick start
 
-- Installed between the USB port and the keyboard, captures all keystrokes.
-- Hardware-based, invisible to antivirus.
-- Two hardware specifications for various implantation scenarios.
-- Wi-Fi features for remote access.
-- Built-in 3MB flash storage with automatic circular.
-- Auto upload captured keylogs with AES-128 encryption via ntfy.sh or custom HTTP.
-- Supports automatic scanning of nearby open Wi-Fi networks for internet access.
-- Multilingual interface (English / 中文 / Русский).
+### 1. Connect
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/1.jpg" alt="1" width="480" />
+1. Plug the keyboard into `KEYBOARD`.
+2. Plug `HOST` into the computer.
+3. The computer should see a normal USB keyboard while the ESP starts its hotspot.
 
-------
+### 2. First-boot wizard
 
+With a fresh configuration, the default hotspot is:
 
+- SSID: `USBKeylogger_XXXXXX` (last six MAC characters)
+- Password: `12345678`
 
-## Hardware Specifications
+A configuration page may open automatically after joining. You can also visit:
 
-USBKeylogger is available in two hardware specifications:
+- `http://192.168.5.1`
+- `http://usbkeylogger.local` on mDNS-capable clients
 
-1. Compact Model: Smaller in size, can be installed inside the keyboard (Example [here](https://github.com/ffffffff0x/1earn/blob/master/1earn/Security/IOT/硬件安全/HID/HID-KeyboardLogger.md)).
+The wizard asks you to:
 
-   <img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/V1.png" alt="V1" width="520" />
+1. Change the hotspot name and default password.
+2. Optionally set a second web password. Leave it empty for direct console access after joining the hotspot.
+3. Save, reboot, and reconnect to the new hotspot.
 
-2. USB Hub Model: Built into a USB Hub (only the bottom port has keyboard logging functionality).
+Passwords cannot be recovered. See [Password recovery and factory reset](#password-recovery-and-factory-reset).
 
-   <img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/V2.png" alt="V2" width="520" />
+## Web console
 
-------
+| Page | URL | Purpose |
+|---|---|---|
+| Home | `/` | Storage, push, AP/STA, OTA, lock keys, time, and key statistics |
+| Keylog | `/log` | Pagination, search, date/session filters, and refresh |
+| Log download | `/logDownload` | Active/rotated logs as TXT or CSV |
+| Diagnostics | `/diag` | UART, HID, memory, raw frames, and health alerts |
+| Raw frame CSV | `/diag.csv` | Recent diagnostic frame export |
+| LED receive | `/ledrx` | Lock state, success rate, last frame, HEX/ASCII table |
+| Settings | `/settings` | Networks, logs, push, security, OTA, and backup |
 
+The console defaults to Chinese and also supports English and Russian.
 
+## Wi-Fi configuration
 
-## Usage
+### Scan and test
 
-Plug the USB Keyboard into the female USB port of the USBKeylogger, then plug the USBKeylogger into the computer.
+Under **Settings → General → Station networks**:
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/1.jpg" alt="1" width="480" />
+1. Select **Scan and choose**, then click an SSID.
+2. Enter its password and select **Test connection (not saved)**.
+3. The asynchronous test waits up to 15 seconds. Test credentials are not written to flash, and the previous network is restored.
+4. Save and reboot after a successful test.
 
-Connect to the Wi-Fi hotspot of USBKeylogger, navigate to http://192.168.5.1/.
+### Multiple networks and static IP
 
-- Default SSID: `USBKeylogger_XXXXXX` (last 6 digits of MAC address), default password: `12345678`
-- After logging in, it is strongly recommended to change both the hotspot password and the web interface password.
+- Network 1 is primary; networks 2 and 3 are backups.
+- Failed connections rotate through configured entries. A backup connection retries the primary every 10 minutes.
+- AP channel is selectable from 1–13 and defaults to 2.
+- DHCP is the default. Static mode requires IP, gateway, and subnet; DNS is optional.
+- Static settings apply to all STA entries. Do not reuse them across routers with incompatible subnets.
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/Homepage.png" alt="Homepage" width="360" />
+The UI reports actual `wl_status_t` values such as SSID unavailable, wrong password, connection failure/lost, and timeout. It does not invent low-level reason codes unavailable on ESP8266.
 
-### View Keylogs
+## Logging and encrypted push
 
-Click "View Keylog" on the home page to view online, or "Download Keylog" to save as a text file.
+### Delivery methods
 
-Each boot is marked in the keylog. If internet is available, the boot time is also recorded via NTP.
+- **ntfy.sh**: server URL plus a random topic.
+- **Custom HTTP**: endpoint URL with optional Bearer Token.
+- Payloads remain `AES128CBC:<Base64>` and can be decrypted locally with `KeylogDecrpyt.html`.
+- HTTP carries AES ciphertext. Keep the AES key, ntfy topic, and subscription URL private.
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/keylog.PNG" alt="Keylog" width="520" />
+### Delivery policies
 
-### Configure Auto-Push
+| Policy | Behavior |
+|---|---|
+| Idle incremental | Sends unacknowledged data after 5 seconds without new input |
+| Full boot push | Enabled by default; resends the complete log from the oldest slot |
+| Resume | With full boot push disabled, resumes from the last server-acknowledged offset |
+| Scheduled full push | Resends the full log at the configured minute interval; 0 disables it |
+| Failure retry | Backs off 5, 10, 20, 40… seconds up to 300 seconds |
+| LED retry | LED queues clear only after successful delivery |
 
-Once USBKeylogger is connected to a Wi-Fi network with internet access, it can automatically push keylogs to a designated server. All push data is AES-128 encrypted — the server only receives ciphertext. Download the ciphertext and decrypt it locally with the decryption tool.
+Disable full boot push if the receiver only wants new data and should not receive duplicates after every reboot.
 
-#### Step 1: Connect to Wi-Fi
+### Optional HMAC
 
-Go to **Settings → General**, fill in your router's SSID and password under "Connect to Wi-Fi Router", save and reboot. The device will maintain both the AP hotspot and the STA connection simultaneously.
+When enabled, the firmware computes HMAC-SHA256 over the **decrypted plaintext** and adds:
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/settings.png" alt="Settings" width="360" />
+```text
+X-Payload-HMAC-SHA256: <64 lowercase hex characters>
+```
 
-#### Step 2: Configure Push
+HMAC uses the same raw 16-byte key as AES. Disabled mode is fully compatible with the legacy payload. Receivers must verify this header themselves.
 
-Go to **Settings → Keylog Push** and select a push mode. ntfy.sh is recommended.
+### Open-hotspot probing
 
-[ntfy.sh](https://ntfy.sh) is an open-source push notification service that requires no account registration.
+Optional fallback scans open networks when STA push is unavailable. Open networks are untrusted: AES protects payload contents, but traffic analysis, forged responses, and blocking remain possible. Enable only if you accept that risk.
 
-1. In "ntfy Server", enter the server address. The default is `http://ntfy.sh` (free public server).
+## Keyboard LED features
 
-2. A random string is generated in "ntfy Topic" as the channel name (can be changed manually).
+### Lock-key state
 
-3. A 32-character AES encryption key is generated in "AES Key". **Save this key carefully.**
+Num, Caps, and Scroll states are used to:
 
-4. Click the generated subscription link to view push history. Also save this push link.
+- Distinguish uppercase and lowercase input.
+- Interpret keypad navigation keys when Num Lock is off.
+- Display current lock state in the console.
 
-5. Click "Test Send" to verify the push channel is working.
+### LED downlink frames
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/pushSettings.png" alt="Push Settings" width="360" />
+A PC can change LEDs with HID Output Reports, and the firmware decodes those changes from downlink frames. Frames include a preamble, start byte, length, payload, CRC8, and end byte.
 
-> **Note**: The public ntfy.sh server retains push messages for only **3 hours**. It is recommended to [self-host an ntfy server](https://docs.ntfy.sh/install/) and update the server address accordingly.
+CH9350 LED state typically arrives with a roughly 1-second heartbeat, so this version uses a **timing-independent, symbol-driven protocol**, not timed Manchester encoding:
 
-#### Step 3: Configure Push Schedule
+| Mode | Data bits | Clock bit | Recommended symbol hold |
+|---|---|---|---|
+| 3 LEDs | Num, Caps | Scroll toggles every symbol | ≥1.5 s |
+| 2 LEDs | Num | Caps toggles every symbol | ≥1.5 s |
 
-The push schedule controls when keylogs are sent. Boot push and scheduled push are independent and can both be enabled at the same time:
+Payload size is 1–64 bytes. See [`docs/led_channel.md`](docs/led_channel.md) for the protocol.
 
-1. Boot Push: After each boot and Wi-Fi connection, the full keylog history is pushed immediately. Enabled by default.
-2. Scheduled Push: While the device is running, the full keylog history is pushed at the configured interval (10–71,580 minutes). Suitable for devices that run for extended periods without rebooting.
+Sender examples (Python 3 + pyhidapi):
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/timeSettings.png" alt="Time Settings" width="360" />
+```bash
+# Send Hello using three LEDs
+python tools/led_sender.py --vid 0x1a2c --pid 0x0b2a 48656C6C6F
 
-#### Step 4: Decrypt the Data
+# Send a file using two LEDs
+python tools/led_sender.py --vid 0x1a2c --pid 0x0b2a --lamps 2 --file payload.bin
 
-Visit the generated ntfy.sh subscription link and download the attachment. The content is encrypted ciphertext in the format `AES128CBC:<Base64>`.
+# Offline decoder tests
+python tools/led_rx_selftest.py
+```
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/ntfy.sh.png" alt="ntfy.sh" width="360" />
+Console modes:
 
- Use the included **`KeylogDecrpyt.html`** to decrypt it locally in your browser.
+- **Record and display frames**: stores LED logs, displays HEX/ASCII, and pushes if configured.
+- **Lock state only**: keeps lock state and success/error statistics but does not store or push data frames.
 
-1. Open `KeylogDecrpyt.html` in a browser
-2. Paste the AES key from the settings page into the "AES Key" field
-3. Paste the encrypted content into the "Encrypted Payload" field
-4. Click "Decrypt" — the plaintext keylog will appear below
+Error statistics are written at most once per minute and only when changed, with another save on orderly reboot.
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/decrypt.png" alt="Decrypt" width="360" />
+> This channel is very slow, and wireless keyboards may ignore or delay LED output reports. LEDs flash during transfer, and manual lock-key changes abort the current frame.
 
-### Open Hotspot Auto-Scan
+## Web security and configuration backup
 
-When push is configured but the STA network is unavailable (or no STA is configured), this feature can serve as a fallback push channel.
+### Login and logout
 
-**How it works:**
+- If a web password is configured, it is required after joining the hotspot and before opening the console.
+- No username or `admin` account is required.
+- A random session cookie is bound to the client IP and expires after 24 hours.
+- Five consecutive failures from one IP cause a five-minute lockout.
+- **Logout** immediately invalidates the current session.
 
-1. The device detects that STA push has failed
-2. It automatically scans all nearby open (no password) Wi-Fi hotspots
-3. It connects to each one in turn, attempting to reach the push server
-4. After a successful push, the successful hotspot is saved and tried first on the next attempt
+### Configuration backup and restore
 
-------
+Under **Settings → System → Configuration backup and restore**:
 
+- **Export without secrets** is suitable for sharing or ordinary backup.
+- **Full export with secrets** includes hotspot, web, ntfy topic, bearer token, and AES key; store it securely.
+- Restore can include or exclude secrets from the file.
+- Files are validated, atomically written, and applied after reboot.
 
+## Web OTA
 
-## Manufacturing Guide
+1. Open **Settings → System → Web OTA**.
+2. Select a `.bin` file. Supported browsers show size and SHA-256; the device independently hashes the uploaded bytes.
+3. Watch upload progress and do not remove power.
+4. The device reboots after a successful update.
 
-**Warning: A specific batch of CH9350L chips contains a bug. When a button is pressed for 2 seconds, the CH9350 continuously sends the key value to the HOST for over 2 seconds, or even indefinitely, until another button is pressed to interrupt it. This is an inherent bug in the CH9350 chip itself, Please replace the chip batch.**
+The build is shown as `v1.3.1 / 2026.12.18-security`. No separate OTA password exists. A logged-in console is required; if web authentication is disabled, console access is sufficient.
 
-### Hardware Design
+The independent ArduinoOTA/espota listener is disabled and cannot bypass web authentication.
 
-The hardware design of USBKeylogger is open-sourced on OSHWHUB:
+## Password recovery and factory reset
 
-- Compact Model: https://oshwhub.com/ant-project/USBKeylogger
-- USB Hub Model: https://oshwhub.com/pusheax/usbkeylogger_v2_bak2
+### Recovery that keeps logs
 
+The board has no hardware reset button. If the hotspot or web password is forgotten:
 
+1. Unplug and reconnect power **5 times** quickly.
+2. Keep each power-on period below **20 seconds**.
+3. The firmware deletes the configuration and restarts the first-boot wizard.
 
-### Bill of Materials
+The hotspot returns to `USBKeylogger_XXXXXX / 12345678`. **Keylogs, push state, and historical data are preserved.** Reconfigure the hotspot afterward.
 
-#### Compact Model:
+### Erase everything
 
-| Component ID   | Description     | Package Type        | Quantity |
-| -------------- | --------------- | ------------------- | -------- |
-| C7,C8          | 1uF Capacitor   | C0603               | 2        |
-| C9,C10,C11,C12 | 100nF Capacitor | C0603               | 4        |
-| MK2            | ESP-07S         | WIRELM-SMD_ESP-07S  | 1        |
-| U4             | AMS1117-3.3     | SOT-223-4           | 1        |
-| U5,U6          | CH9350L         | LQFP-48             | 2        |
-| USB3           | To Keyboard     | USB-A-TH_USB-A-F-90 | 1        |
-| USB4           | To Host         | USB-A-TH_AM90       | 1        |
+**Factory reset** in the authenticated console deletes configuration, all keylogs, LED logs, statistics, sequence numbers, and push state. It is irreversible and differs from power-cycle recovery.
 
-#### USB Hub Model:
+## Build and flash
 
-| Component ID                    | Description              | Package Type       | Quantity |
-| ------------------------------- | ------------------------ | ------------------ | -------- |
-| C1,C3,C5,C9,C10,C11,C13,C15     | 10uF Capacitors          | C0603              | 8        |
-| C2,C4,C6,C8,C12,C14,C16,C18,C20 | 100nF Capacitors         | C0603              | 9        |
-| C7,C17,C19                      | 10uF Tantalum Capacitors | CAP-SMD_L3.2-W1.6  | 3        |
-| F1                              | ASMD1206-200 Fuse        | F1206              | 1        |
-| MK1                             | ESP-07S                  | WIRELM-SMD_ESP-07S | 1        |
-| U1                              | SL2.1A                   | SOP-16             | 11       |
-| U2                              | AMS1117-3.3              | SOT-223-4          | 1        |
-| U3,U4                           | CH9350L                  | LQFP-48            | 2        |
-| USB1,USB2,USB3,USB4             | 916-351A1024Y10200       | USB-A-TH_USB-M-8   | 4        |
-| X1                              | 12MHz                    | CRYSTAL-SMD        | 1        |
-| N/A                             | USB Hub Case             | N/A                | 1        |
+### PlatformIO (recommended)
 
+Install PlatformIO Core and run from the repository root:
 
+```bash
+pio run -e esp12e
+```
 
-### Manufacturing Steps
+Output:
 
-Here are a brief steps to make your own USBKeylogger:
+```text
+.pio/build/esp12e/firmware.bin
+```
 
-1. Download the Gerber files for the [Compact Model](https://github.com/Push3AX/USBKeylogger/releases/download/v1.1/Gerber_USBKeylogger_v1.zip) or the [USB Hub Model](https://github.com/Push3AX/USBKeylogger/releases/download/v1.1/Gerber_USBKeylogger_V2.zip) of USBKeylogger and send them to a PCB manufacturer for production. There are no special manufacturing requirements for the Compact Model, but for the USB Hub Model, the board thickness of 1.2mm is recommended.
-2. Download the firmware for the ESP-07S module [here](https://github.com/Push3AX/USBKeylogger/releases/download/v1.3.1/USBKeylogger.ino_v1.3.1.zip). Open it with Arduino and flash it onto the ESP-07S module using a programmer.
-3. Refer to the BOM section and solder the components. When installing the Compact Version inside the keyboard, the USB connector can be omitted and instead soldered directly to the internal USB wires of the keyboard.
-4. For the USB Hub Model, you also need to purchase a case, the specifications of which should meet the following requirements:
+Serial upload:
 
-<img src="https://raw.githubusercontent.com/Push3AX/USBKeylogger/main/images/case.png" alt="case" width="480" />
+```bash
+pio run -e esp12e --target upload --upload-port COM5
+```
 
-### Arduino Build Settings
+On Windows:
 
-The firmware targets the ESP-07S / ESP8266 module. In Arduino IDE, install the `esp8266` board package and select **Generic ESP8266 Module**.
+```bat
+:: Upload, building first if no firmware exists
+flash_esp07s.bat COM5
 
-Required libraries:
+:: Force a rebuild before upload
+flash_esp07s.bat -b COM5
+```
 
-- ESPAsyncTCP
-- ESPAsyncWebServer
-- ESPAsyncDNSServer
+The script calls PlatformIO and leaves the firmware unchanged. Manually enter ESP-07S download mode if the programmer lacks automatic reset circuitry.
 
-Recommended board menu settings:
+### Arduino IDE
 
-| Menu item | Setting |
-| --- | --- |
-| Board | Generic ESP8266 Module |
-| Upload Speed | 115200 |
-| CPU Frequency | 80 MHz |
-| Crystal Frequency | 26 MHz |
-| Flash Size | 4MB (FS:3MB OTA:~512KB) |
-| Flash Mode | DOUT (compatible) |
-| Flash Frequency | 40MHz |
-| Reset Method | no dtr (aka ck) |
-| Debug port | Disabled |
-| Debug Level | None |
-| lwIP Variant | v2 Lower Memory |
-| VTables | Flash |
-| C++ Exceptions | Disabled |
-| Stack Protection | Disabled |
-| Erase Flash | Only Sketch; use All Flash for a clean reinstall |
-| Espressif FW | nonos-sdk 2.2.1+100 (190703) |
-| SSL Support | Basic SSL ciphers (lower ROM use) |
-| MMU | 32KB cache + 32KB IRAM (balanced) |
-| Non-32-Bit Access | Use pgm_read macros for IRAM/PROGMEM |
-| Builtin Led | 2 |
+Open `USBKeylogger.ino/USBKeylogger/USBKeylogger.ino` and select **Generic ESP8266 Module**:
 
+| Option | Setting |
+|---|---|
+| CPU | 80 MHz |
+| Flash | 4MB (FS:3MB, approximately 512KB OTA) |
+| Flash Mode | DOUT |
+| lwIP | v2 Lower Memory |
+| Debug | Disabled / None |
+| Upload Speed | 115200; higher if stable |
 
+Dependencies: ESPAsyncTCP, ESPAsyncUDP, ESPAsyncWebServer, and ESPAsyncDNSServer. PlatformIO installs them from `platformio.ini`.
 
-### Development
+### Frontend build
 
-The frontend code is located in `USBKeylogger.ino/common_fixed.js`, which contains CSS styles, i18n dictionaries, and page logic.
-
-After modifying the frontend, run the build tool to compress and embed the JS:
+After changing `USBKeylogger.ino/common_fixed.js`, regenerate its gzip resource:
 
 ```bash
 cd USBKeylogger.ino
 python rebuild_html_h.py
 ```
 
-This script gzip-compresses `common_fixed.js` and writes the resulting C array into the `JS_Common_GZ` section of `USBKeylogger/html.h`.
+Return to the repository root and run `pio run -e esp12e`. Editing ordinary HTML strings in `html.h` does not require JS compression.
+
+## Manufacturing files
+
+Current files are in [`Hardware/USBKeylogger-Next/`](Hardware/USBKeylogger-Next/):
+
+| File | Purpose |
+|---|---|
+| `USBKeylogger-Next.epro2` | Current EasyEDA Pro schematic and PCB project |
+| `PCB_键盘记录器_2025-10-05.epro2` | Earlier PCB project backup |
+| `Gerber_USBKeylogger-Next_2026-12-18.zip` | Gerber, drill, and flying-probe manufacturing data |
+| `BOM_Schematic1_USBKeylogger-Next_2026-12-18.xlsx` | Schematic bill of materials |
+| `PickAndPlace_USBKeylogger_Next_2026_12_18.xlsx` | Pick-and-place coordinates, side, and rotation |
+| `images/assembled.jpg` | Assembled board photograph |
+| `images/pcb-top.png` | Top render |
+| `images/pcb-bottom.png` | Bottom render |
+
+### Top and bottom renders
+
+| Top | Bottom |
+|---|---|
+| ![PCB top](Hardware/USBKeylogger-Next/images/pcb-top.png) | ![PCB bottom](Hardware/USBKeylogger-Next/images/pcb-bottom.png) |
+
+Verify the outline, USB orientation, ESP-07S footprint, CH9350L package, and current schematic before ordering. Pick-and-place rotations follow the EasyEDA export.
+
+> **CH9350L batch warning**: the upstream project documented chips that continuously repeat a key after a long press. Replace the chip batch if this occurs and validate the data path with a known-good keyboard first.
+
+## Repository layout
+
+```text
+USBKeylogger-Next/
+├── USBKeylogger.ino/
+│   ├── USBKeylogger/
+│   │   ├── USBKeylogger.ino          # ESP8266 firmware
+│   │   ├── html.h                   # HTML templates and gzip frontend
+│   │   └── favicon.h
+│   ├── common_fixed.js              # CSS, i18n, and UI logic
+│   └── rebuild_html_h.py            # Frontend resource generator
+├── Hardware/
+│   ├── USBKeylogger-Next/           # Modified design and manufacturing files
+│   ├── V1/                          # Original compact hardware
+│   └── V2/                          # Original USB Hub hardware
+├── tools/
+│   ├── led_sender.py                # PC LED sender reference
+│   ├── led_channel_probe.py         # Passive UART probe
+│   └── led_rx_selftest.py           # Offline decoder tests
+├── docs/led_channel.md              # LED protocol
+├── flash_esp07s.bat                 # Windows flash helper
+├── KeylogDecrpyt.html               # Local AES decryptor
+├── platformio.ini
+├── TODO.md                          # Feature checklist and verification record
+└── LICENSE
+```
+
+## Verification and limitations
+
+Completed for this revision:
+
+- `pio run -e esp12e` passes.
+- `node --check common_fixed.js` passes.
+- `python tools/led_rx_selftest.py` returns `ALL PASS`.
+- The release binary is newer than the source, and `Version` remains `1.3.1`.
+
+**Compilation and offline tests are not hardware validation.** Test these items on the assembled board:
+
+1. Both CH9350 paths, key logging, and lock-key state.
+2. Captive portal, manual IP access, login/logout, and throttling.
+3. Three-network failover, static IP, scan, and connection tests.
+4. Log rotation, power-loss resume, server acknowledgement, and HMAC.
+5. Real LED frames, persistent error counters, and lock-only mode.
+6. Web OTA, configuration restore, and five-cycle recovery.
+
+Additional limitations:
+
+- Consumer-control, multimedia, and vendor-specific HID reports are not necessarily decoded.
+- The ESP cannot inject HID reports or actively drive keyboard LEDs through CH9350.
+- LED downlink is unsuitable for large files or real-time control.
+- Some wireless keyboard LED power-saving behavior is incompatible.
+- Public ntfy retention depends on the service; self-host for long-term storage.
+
+## Open-source notices
+
+- Modified repository: <https://github.com/zzqsld/USBKeylogger-Next>
+- Upstream project: <https://github.com/Push3AX/USBKeylogger>
+- Upstream hardware: <https://oshwhub.com/ant-project/USBKeylogger>
+- License: GNU GPL v3; see [`LICENSE`](LICENSE).
+
+Upstream attribution and licensing are retained. Distributed firmware or hardware derivatives must continue to satisfy GPL v3 source-availability requirements.

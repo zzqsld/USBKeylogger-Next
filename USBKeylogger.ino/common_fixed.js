@@ -408,8 +408,7 @@ clear_title: 'Delete Keylog', clear_message: 'It is recommended to download a ba
 not_found: 'Not Found', not_found_message: 'Page not found.', back_index: 'Back to Index', cancel: 'Cancel', config_saved: 'Config saved. Rebooting...', rebooting_message: 'Rebooting...',
 push_test: 'Push Test', push_test_success: 'Push test success', push_test_failed: 'Push test failed', status: 'Status', reason: 'Reason', http_code: 'HTTP',
 general: 'General', save_config: 'Save Config', back: 'Back', english: 'English', chinese: 'Chinese', russian: 'Russian',
-web_auth: 'Web Authentication', web_password_label: 'Password (username: admin)', web_password_hint: 'Protect the web interface with a password. Leave empty to disable. Minimum 4 characters.',
-	ota_title: 'ArduinoOTA', ota_hint: 'Password for network firmware updates via Arduino IDE / espota.', ota_password_label: 'OTA Password', ota_password_hint: 'Leave empty to disable ArduinoOTA. Minimum 4 characters.',
+web_auth: 'Web Authentication', web_password_label: 'Web password (no username)', web_password_hint: 'Second password prompt after joining the device hotspot and before opening the console. Leave empty to disable. Minimum 4 characters.',
 on: 'On',
 wifi_probe: 'Auto-Scan Open Hotspots for Push',
 wifi_probe_hint: 'When push fails via STA, automatically scan nearby open (no password) hotspots and try to push keylogs through the first one that can reach the push server.',
@@ -424,7 +423,12 @@ system_time: 'System Time', ntp_server_label: 'NTP Server', ntp_server_hint: 'Se
 sync_time: 'Sync Time', time_settings: 'Time',
 ntp_synced: 'Synced', ntp_not_synced: 'Not synced',
 probe_scanning: 'Scanning for open hotspots...', probe_connecting: 'Connecting to open hotspot...',
-dark_mode: 'Dark Mode'
+dark_mode: 'Dark Mode',
+lock_keys: 'Lock Keys', diagnostics: 'Diagnostics',
+led_rx: 'LED RX', led_rx_clear: 'Clear Received Data', led_rx_empty: 'No frames received yet.',
+led_rx_lamps: 'LED RX Lamps', led_rx_lamps_hint: 'Number of keyboard LEDs used by the LED downlink receiver (GPIO4). 3 = Num+Caps data, Scroll clock; 2 = Num data, Caps clock. The sender must use the same setting.',
+auth_required: 'Login Required', auth_hint: 'Enter only the web password configured in Settings; no username is required.', auth_recovery: 'Forgot the password? Power-cycle the device 5 times quickly (unplug within 20s each time) to reset Wi-Fi and web login to defaults. Keylogs are kept.',
+update_success: 'Update Successful', update_failed: 'Update Failed', uploaded_bytes: 'Uploaded', error_code: 'Error Code', max_payload: 'Max OTA Payload', rebooting_wait: 'Device is rebooting, please wait a moment...'
 },
 zh: {
 project: 'ANT Project', console: '设备控制台', settings: '设置', language: '语言',
@@ -447,8 +451,7 @@ clear_title: '删除键盘记录', clear_message: '建议在删除前先下载�
 not_found: '页面未找到', not_found_message: '请求的页面不存在。', back_index: '返回首页', cancel: '取消', config_saved: '配置已保存，正在重启...', rebooting_message: '正在重启...',
 push_test: '推送测试', push_test_success: '推送测试成功', push_test_failed: '推送测试失败', status: '状态', reason: '原因', http_code: 'HTTP',
 general: '通用', save_config: '保存配置', back: '返回', english: '英文', chinese: '中文', russian: '俄文',
-web_auth: 'Web 访问认证', web_password_label: '访问密码（用户名：admin）', web_password_hint: '设置访问 Web 界面所需的密码，留空则不启用认证。最少 4 个字符。',
-	ota_title: 'ArduinoOTA', ota_hint: '通过 Arduino IDE / espota 进行网络固件更新所需的密码。', ota_password_label: 'OTA 密码', ota_password_hint: '留空则禁用 ArduinoOTA。最少 4 个字符。',
+web_auth: 'Web 二次验证', web_password_label: '后台访问密码（无需用户名）', web_password_hint: '连接设备热点后，进入后台前还需输入此密码进行二次验证。留空则不启用，最少 4 个字符。',
 on: '开启',
 wifi_probe: '自动遍历附近开放热点，尝试推送日志',
 wifi_probe_hint: '当 STA 无法推送时，自动扫描附近无密码的开放热点，逐一尝试连接并推送完整键盘记录。',
@@ -463,7 +466,12 @@ system_time: '系统时间', ntp_server_label: 'NTP 服务器', ntp_server_hint:
 sync_time: '同步时间', time_settings: '时间',
 ntp_synced: '已同步', ntp_not_synced: '未同步',
 probe_scanning: '正在扫描开放热点...', probe_connecting: '正在连接开放热点...',
-dark_mode: '深色模式'
+dark_mode: '深色模式',
+lock_keys: '锁定键', diagnostics: '设备诊断',
+led_rx: 'LED 接收', led_rx_clear: '清空接收数据', led_rx_empty: '尚未接收到任何帧。',
+led_rx_lamps: 'LED 接收灯数', led_rx_lamps_hint: 'LED 下行接收（GPIO4）使用的键盘灯数量。3 灯 = Num+Caps 数据、Scroll 时钟；2 灯 = Num 数据、Caps 时钟。发送端脚本需使用相同设置。',
+auth_required: '需要登录', auth_hint: '只需输入设置页中配置的 Web 访问密码，无需用户名。', auth_recovery: '忘记密码？快速断电重插 5 次（每次上电不超过 20 秒）即可将热点和 Web 登录恢复为默认，键盘记录不会丢失。',
+update_success: '固件更新成功', update_failed: '固件更新失败', uploaded_bytes: '已上传', error_code: '错误代码', max_payload: '最大 OTA 载荷', rebooting_wait: '设备正在重启，请稍候...'
 },
 ru: {
 project: 'ANT Project', console: 'Консоль устройства', settings: 'Настройки', language: 'Язык',
@@ -486,8 +494,7 @@ clear_title: 'Удалить записи', clear_message: 'Перед удал�
 not_found: 'Не найдено', not_found_message: 'Страница не найдена.', back_index: 'На главную', cancel: 'Отмена', config_saved: 'Настройки сохранены. Перезагрузка...', rebooting_message: 'Перезагрузка...',
 push_test: 'Тест отправки', push_test_success: 'Тест отправки успешен', push_test_failed: 'Тест отправки не удался', status: 'Статус', reason: 'Причина', http_code: 'HTTP',
 general: 'Основные', save_config: 'Сохранить', back: 'Назад', english: 'Английский', chinese: 'Китайский', russian: 'Русский',
-web_auth: 'Аутентификация', web_password_label: 'Пароль (логин: admin)', web_password_hint: 'Пароль для доступа к веб-интерфейсу. Оставьте пустым, чтобы отключить. Минимум 4 символа.',
-	ota_title: 'ArduinoOTA', ota_hint: 'Пароль для обновления прошивки по сети через Arduino IDE / espota.', ota_password_label: 'Пароль OTA', ota_password_hint: 'Оставьте пустым, чтобы отключить ArduinoOTA. Минимум 4 символа.',
+web_auth: 'Аутентификация', web_password_label: 'Веб-пароль (без имени пользователя)', web_password_hint: 'Второй пароль после подключения к точке доступа и перед входом в панель. Оставьте пустым, чтобы отключить. Минимум 4 символа.',
 on: 'Вкл.',
 wifi_probe: 'Авто-поиск открытых сетей для отправки',
 wifi_probe_hint: 'Если STA не может отправить, сканировать открытые (без пароля) точки доступа и попытаться отправить все записи через первую доступную.',
@@ -502,11 +509,16 @@ system_time: 'Системное время', ntp_server_label: 'Сервер NT
 sync_time: 'Синхронизировать', time_settings: 'Время',
 ntp_synced: 'Синхронизировано', ntp_not_synced: 'Не синхронизировано',
 probe_scanning: 'Поиск открытых сетей...', probe_connecting: 'Подключение к открытой сети...',
-dark_mode: 'Тёмный режим'
+dark_mode: 'Тёмный режим',
+lock_keys: 'Клавиши-фиксаторы', diagnostics: 'Диагностика',
+led_rx: 'LED приём', led_rx_clear: 'Очистить данные', led_rx_empty: 'Кадров пока нет.',
+led_rx_lamps: 'Число LED приёма', led_rx_lamps_hint: 'Количество светодиодов клавиатуры для LED-приёма (GPIO4). 3 = Num+Caps данные, Scroll такт; 2 = Num данные, Caps такт. Отправитель должен использовать то же значение.',
+auth_required: 'Требуется вход', auth_hint: 'Введите только веб-пароль из настроек, имя пользователя не требуется.', auth_recovery: 'Забыли пароль? Быстро передерните питание 5 раз (каждый раз менее 20 с) — Wi-Fi и веб-вход сбросятся, записи сохранятся.',
+update_success: 'Прошивка обновлена', update_failed: 'Ошибка обновления', uploaded_bytes: 'Загружено', error_code: 'Код ошибки', max_payload: 'Макс. размер OTA', rebooting_wait: 'Устройство перезагружается, подождите...'
 }};
 var TZ_DEFAULTS = { en: '0', zh: '8', ru: '3' };
 function setLang(lang) {
-if (!I18N[lang]) lang = 'en';
+if (!I18N[lang]) lang = 'zh';
 localStorage.setItem('uk_lang', lang);
 var tzField = document.getElementById('tz_offset');
 if (tzField) {
@@ -516,8 +528,8 @@ if ((cur === '' || cur === '0') && TZ_DEFAULTS[lang] !== undefined) tzField.valu
 applyLang();
 }
 function applyLang() {
-var lang = localStorage.getItem('uk_lang') || 'en';
-var dict = I18N[lang] || I18N.en;
+var lang = localStorage.getItem('uk_lang') || 'zh';
+var dict = I18N[lang] || I18N.zh;
 document.documentElement.lang = lang;
 document.querySelectorAll('[data-i18n]').forEach(function(el) {
 var key = el.getAttribute('data-i18n');
@@ -554,6 +566,28 @@ var tp = (document.getElementById('ntfy_topic') || {}).value || '';
 sv = sv.replace(/\/+$/, '');
 if (sv && tp) { var u = sv + '/' + tp; el.href = u; el.textContent = u; el.parentNode.hidden = false; }
 else { el.parentNode.hidden = true; }
+}
+function testWifiConnection(slot) {
+var suffix = slot === 1 ? '' : '_' + slot;
+var ssid = document.getElementById('STA_SSID' + suffix);
+var password = document.getElementById('STA_password' + suffix);
+if (!ssid || !password || !ssid.value.trim()) { alert('请先填写要测试的 SSID'); return; }
+var form = document.createElement('form');
+form.method = 'POST';
+form.action = '/wifiTest';
+[['ssid', ssid.value], ['password', password.value]].forEach(function(pair) {
+var input = document.createElement('input');
+input.type = 'hidden'; input.name = pair[0]; input.value = pair[1];
+form.appendChild(input);
+});
+var csrf = document.querySelector('#settings_form input[name="csrf"]');
+if (csrf) {
+var input = document.createElement('input');
+input.type = 'hidden'; input.name = 'csrf'; input.value = csrf.value;
+form.appendChild(input);
+}
+document.body.appendChild(form);
+form.submit();
 }
 function showSettingsTab(tab) {
 document.querySelectorAll('[data-stab]').forEach(function(el) {
@@ -592,6 +626,50 @@ function toggleTheme() {
 var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
 setTheme(!isDark);
 }
+function initOtaUpload() {
+var form = document.getElementById('ota_form');
+var file = document.getElementById('update');
+if (!form || !file) return;
+var info = document.getElementById('ota_file_info');
+var progress = document.getElementById('ota_progress');
+var status = document.getElementById('ota_status');
+file.addEventListener('change', async function() {
+if (!file.files.length) return;
+var selected = file.files[0];
+info.textContent = '文件：' + selected.name + '，大小：' + selected.size + ' 字节';
+if (window.crypto && crypto.subtle) {
+try {
+var digest = await crypto.subtle.digest('SHA-256', await selected.arrayBuffer());
+var hex = Array.from(new Uint8Array(digest)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+info.textContent += '；SHA-256：' + hex;
+} catch (e) { info.textContent += '；SHA-256 将由设备上传后计算'; }
+} else { info.textContent += '；SHA-256 将由设备上传后计算'; }
+});
+form.addEventListener('submit', function(event) {
+if (!file.files.length) return;
+event.preventDefault();
+var xhr = new XMLHttpRequest();
+xhr.open('POST', form.action, true);
+xhr.upload.addEventListener('progress', function(e) {
+if (!e.lengthComputable) return;
+var percent = Math.round(e.loaded * 100 / e.total);
+progress.value = percent;
+status.textContent = '正在上传：' + percent + '%（' + e.loaded + ' / ' + e.total + ' 字节）';
+});
+xhr.addEventListener('load', function() {
+if (xhr.status === 200) {
+progress.value = 100;
+status.textContent = '上传完成，设备正在校验并重启...';
+document.open(); document.write(xhr.responseText); document.close();
+} else {
+status.textContent = '上传失败（HTTP ' + xhr.status + '）：' + xhr.responseText;
+}
+});
+xhr.addEventListener('error', function() { status.textContent = '网络中断，请重新连接设备热点后重试。'; });
+status.textContent = '开始上传，请勿关闭电源。';
+xhr.send(new FormData(form));
+});
+}
 document.addEventListener('DOMContentLoaded', function() {
 var selector = document.getElementById('language_select');
 if (selector) selector.addEventListener('change', function() { setLang(selector.value); });
@@ -612,4 +690,5 @@ var ns = document.getElementById('ntfy_server'), nt = document.getElementById('n
 if (ns) ns.addEventListener('input', updateNtfyUrl);
 if (nt) nt.addEventListener('input', updateNtfyUrl);
 updateNtfyUrl();
+initOtaUpload();
 });
